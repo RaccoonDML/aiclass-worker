@@ -47,7 +47,27 @@ def _format_submissions(submissions: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _build_prompt(question_content: str, submissions: list[dict]) -> str:
+CUSTOM_PROMPT_WRAPPER = """\
+课堂题目：{question}
+
+全班共提交了 {count} 条回答：
+{submissions}
+
+请按照以下要求进行分析：
+{custom_instruction}
+
+请用简洁中文回答，语言适合教师在课堂快速参考。\
+"""
+
+
+def _build_prompt(question_content: str, submissions: list[dict], custom_prompt: str | None = None) -> str:
+    if custom_prompt and custom_prompt.strip():
+        return CUSTOM_PROMPT_WRAPPER.format(
+            question=question_content,
+            count=len(submissions),
+            submissions=_format_submissions(submissions),
+            custom_instruction=custom_prompt.strip(),
+        )
     return ANALYSIS_PROMPT_TEMPLATE.format(
         question=question_content,
         count=len(submissions),
@@ -80,18 +100,19 @@ def _call_gemini_sync(prompt: str) -> str:
     return text.strip()
 
 
-async def analyze(question_content: str, submissions: list[dict]) -> str:
+async def analyze(question_content: str, submissions: list[dict], custom_prompt: str | None = None) -> str:
     """
     异步分析学生回答，返回 Gemini 生成的分析文本。
 
     Args:
         question_content: 教师发布的题目内容
         submissions: 回答列表，每项含 raw_text 和 created_at
+        custom_prompt: 教师自定义的分析指令，为 None 时使用默认 prompt
 
     Returns:
         AI 分析结果文本
     """
-    prompt = _build_prompt(question_content, submissions)
+    prompt = _build_prompt(question_content, submissions, custom_prompt)
     print(f"   [AI] 题目：{question_content[:30]}...")
     print(f"   [AI] 回答数量：{len(submissions)}")
 

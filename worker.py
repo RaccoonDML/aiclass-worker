@@ -25,6 +25,7 @@ async def process_task(task: dict):
     """处理单条 analyses 任务"""
     analysis_id = task["id"]
     question_id = task["question_id"]
+    custom_prompt: str | None = task.get("prompt")
 
     print(f"\n{'='*60}")
     print(f"[Worker] 开始处理分析任务: {analysis_id}")
@@ -57,7 +58,9 @@ async def process_task(task: dict):
             raise RuntimeError("该问题暂无学生回答，无法分析")
 
         # 4. 调用 Gemini 分析
-        result_text = await analyze(question_content, submissions)
+        if custom_prompt:
+            print(f"[Worker] 使用自定义 Prompt（{len(custom_prompt)} 字）")
+        result_text = await analyze(question_content, submissions, custom_prompt)
 
         # 5. 写回结果
         now = datetime.now(timezone.utc).isoformat()
@@ -94,7 +97,7 @@ async def main():
             # 取一条最早的 pending 任务
             res = (
                 supabase.table("analyses")
-                .select("id, question_id")
+                .select("id, question_id, prompt")
                 .eq("status", "pending")
                 .order("created_at", desc=False)
                 .limit(1)
